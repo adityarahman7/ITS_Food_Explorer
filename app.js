@@ -56,6 +56,7 @@ let favorites;
 try { const saved = JSON.parse(localStorage.getItem('its-food-favorites') || '[]'); favorites = new Set(Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : []); }
 catch { favorites = new Set(); }
 let mapCategory = '', mapCardOpen = false, liveMap, liveMarkers, mapAttempted = false;
+let mapScope = null, mapClusterGroups = [], lastMapCriteria = '', clusteredLiveMap;
 const mapAssets = new Map();
 const canLoadTiles = ['http:', 'https:'].includes(location.protocol);
 const mapControl = find('#enable-map');
@@ -66,7 +67,40 @@ const pageSize = 16;
 let explorePage = 1, lastExploreCriteria = '';
 let aiSearch = null, aiController = null;
 let lastAnimatedRoute = '', routeAnimations = [];
+const accountButtonAnimations = new Set();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const mobileNavMedia = window.matchMedia('(max-width: 760px)');
+const tabletHomeMedia = window.matchMedia('(min-width: 761px) and (max-width: 1000px)');
+const compactFiltersMedia = window.matchMedia('(max-width: 1000px)');
+const narrowHomeMedia = window.matchMedia('(max-width: 360px)');
+function updateHomePlaceholder() { find('#home-query').placeholder = narrowHomeMedia.matches ? 'Cari tempat/menu' : 'Cari tempat atau menu'; }
+narrowHomeMedia.addEventListener('change', updateHomePlaceholder);
+updateHomePlaceholder();
+compactFiltersMedia.addEventListener('change', () => setExploreFiltersOpen(false));
+
+function setMobileNavOpen(open, restoreFocus = false) {
+  const toggle = find('#toggle-mobile-nav');
+  const nav = find('#primary-nav');
+  const expanded = mobileNavMedia.matches && open;
+  nav.classList.toggle('mobile-nav-open', expanded);
+  nav.inert = mobileNavMedia.matches && !expanded;
+  toggle.setAttribute('aria-expanded', String(expanded));
+  toggle.setAttribute('aria-label', expanded ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+  if (restoreFocus && mobileNavMedia.matches) toggle.focus({ preventScroll: true });
+}
+
+function setMapSearchOpen(open, focus = false) {
+  const expanded = mobileNavMedia.matches && open;
+  find('#toggle-map-search').setAttribute('aria-expanded', String(expanded));
+  const apply = () => {
+    find('#peta').classList.toggle('map-search-open', expanded);
+    find('#map-search-panel').inert = mobileNavMedia.matches && !expanded;
+    if (expanded) FoodMapChat.setOpen(false);
+    if (focus && mobileNavMedia.matches) (expanded ? find('#map-query') : find('#toggle-map-search')).focus({ preventScroll: true });
+  };
+  if (mobileNavMedia.matches) FoodMotion.setPanel(find('#map-search-panel'), expanded, apply);
+  else apply();
+}
 
 function animateRoute(page, id) {
   const key = `${page}/${id || ''}`;
@@ -76,14 +110,36 @@ function animateRoute(page, id) {
   routeAnimations = [];
   if (reducedMotion.matches || !Element.prototype.animate) return;
   const section = document.getElementById(page);
+  if (page === 'akun') {
+    for (const panel of section.querySelectorAll('.auth-story, .auth-form-wrap')) {
+      if (!panel.getClientRects().length) continue;
+      routeAnimations.push(panel.animate([{ opacity: 0, transform: 'translateY(14px) scale(.985)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 400, easing: 'cubic-bezier(.22,1,.36,1)' }));
+    }
+    return;
+  }
   // Never transform the entire page: it contains fixed filters and the map canvas.
-  routeAnimations.push(section.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }));
-  const heading = section.querySelector('.hero-content, .explore-hero, .detail-intro');
-  if (heading) routeAnimations.push(heading.animate([{ transform: 'translateY(6px)' }, { transform: 'translateY(0)' }], { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)' }));
+  routeAnimations.push(section.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' }));
+  const heading = section.querySelector('.hero-content, .explore-hero, .detail-intro, .auth-heading');
+  const spring = getComputedStyle(document.documentElement).getPropertyValue('--motion-spring').trim();
+  if (heading) routeAnimations.push(heading.animate([{ transform: 'translateY(12px) scale(.99)' }, { transform: 'translateY(0) scale(1)' }], { duration: 420, easing: spring }));
 }
 reducedMotion.addEventListener('change', () => {
-  if (reducedMotion.matches) { routeAnimations.forEach(animation => animation.cancel()); routeAnimations = []; }
+  if (reducedMotion.matches) {
+    routeAnimations.forEach(animation => animation.cancel()); routeAnimations = [];
+    accountButtonAnimations.forEach(animation => animation.cancel()); accountButtonAnimations.clear();
+  }
 });
+
+function animateAccountButton(button) {
+  if (reducedMotion.matches || !button.animate) return;
+  for (const active of accountButtonAnimations) {
+    if (active.effect?.target === button) { active.cancel(); accountButtonAnimations.delete(active); }
+  }
+  const animation = button.animate([{ scale: 1 }, { scale: .95, offset: .35 }, { scale: 1 }], { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' });
+  animation.id = 'account-button-press';
+  accountButtonAnimations.add(animation);
+  animation.finished.then(() => accountButtonAnimations.delete(animation), () => accountButtonAnimations.delete(animation));
+}
 
 function clearAISearch() {
   aiController?.abort(); aiController = null; aiSearch = null;
@@ -170,6 +226,7 @@ function renderFilterGroups() {
 }
 
 function fitFilterPanel(preferred) {
+  if (compactFiltersMedia.matches) return;
   if (find('#jelajahi').hidden) return;
   if (getComputedStyle(filters).position !== 'sticky' && getComputedStyle(filters).position !== 'fixed') return;
   const opened = [...find('#filter-groups').querySelectorAll('details[open]')].reverse();
@@ -182,6 +239,8 @@ function fitFilterPanel(preferred) {
 function setExploreFiltersOpen(open) {
   find('#jelajahi').classList.toggle('explore-filters-open', open);
   find('#toggle-explore-filters').setAttribute('aria-expanded', String(open));
+  filters.inert = compactFiltersMedia.matches && !open;
+  if (open && compactFiltersMedia.matches) find('#close-explore-filters').focus({ preventScroll: true });
   if (open) requestAnimationFrame(() => fitFilterPanel());
 }
 
@@ -217,6 +276,12 @@ function renderResults() {
   find('#explore-categories').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.category === filters.elements.category.value)));
 }
 
+function renderHomeRecommendations() {
+  if (!catalogReady) return;
+  find('#recommendations').innerHTML = places.slice(0, tabletHomeMedia.matches ? 6 : 5).map(homeCard).join('');
+}
+tabletHomeMedia.addEventListener('change', renderHomeRecommendations);
+
 function homeCard(place) {
   return `<a class="card home-card" href="#detail/${encodeURIComponent(place.id)}"><div class="home-card-image">${photo(place)}</div><div class="home-card-body"><h3>${esc(place.name)}</h3><p>${rangePrice(place)}</p><p class="estimate-label">${menuCaption(place)}</p><span class="card-tag">${esc(place.category)}</span><span class="card-tag">${esc(place.area)}</span></div></a>`;
 }
@@ -225,7 +290,7 @@ function renderDetail(place) {
   const mapsUrl = safeMapsUrl(place);
   const osmUrl = safeOSMUrl(place);
   const nearby = place.position ? places.filter(item => item.id !== place.id && item.position).sort((a, b) => FoodCatalog.distance(place.position, a.position) - FoodCatalog.distance(place.position, b.position)).slice(0, 3) : [];
-  find('#place-detail').innerHTML = `<div class="detail-top"><div class="detail-main-photo">${photo(place)}</div><div class="detail-intro"><div class="detail-intro-top"><div><span class="card-tag">${esc(place.category)}</span></div><div class="detail-actions"><button class="secondary" type="button" id="detail-save" aria-pressed="${favorites.has(place.id)}">${favorites.has(place.id) ? '♥ Tersimpan' : '♡ Simpan'}</button><button type="button" id="detail-share">Bagikan</button></div></div><h1>${esc(place.name)}</h1><p>${esc(ratingText(place))}</p><p>Outlet dari pendataan awal di ${esc(place.area)}. ${place.menu.length ? "Menu dan harga di bawah bersifat ilustratif." : "Informasi menu dan harga belum tersedia."}</p><div class="detail-metrics"><div><strong>${rangePrice(place)}</strong><small>${place.menu.length ? "Estimasi dari menu ilustratif" : "Lihat informasi outlet"}</small></div><div><strong>${hoursText(place)}</strong><small>Status buka belum diketahui</small></div><div><strong>${esc(distanceText(place))}</strong><small>Dari titik acuan ITS, bukan rute perjalanan</small></div></div><p id="share-status" role="status"></p></div></div>
+  find('#place-detail').innerHTML = `<div class="detail-top"><div class="detail-main-photo">${photo(place)}</div><div class="detail-intro"><div class="detail-intro-top"><div><span class="card-tag">${esc(place.category)}</span></div><div class="detail-actions"><button class="secondary" type="button" id="detail-save" aria-pressed="${favorites.has(place.id)}">${favorites.has(place.id) ? '♥ Tersimpan' : '♡ Simpan'}</button><button type="button" id="detail-share" class="secondary">Bagikan</button></div></div><h1>${esc(place.name)}</h1><div class="detail-location-actions">${mapsUrl ? `<a class="button" href="${esc(mapsUrl)}" target="_blank" rel="noopener noreferrer">&#8599; Buka Maps</a>` : ""}${place.position ? `<a class="button ${mapsUrl ? "secondary" : ""}" href="#peta/${encodeURIComponent(place.id)}">&#9678; Lihat di Peta</a>` : ""}</div><p>${esc(ratingText(place))}</p><p>Outlet dari pendataan awal di ${esc(place.area)}. ${place.menu.length ? "Menu dan harga di bawah bersifat ilustratif." : "Informasi menu dan harga belum tersedia."}</p><div class="detail-metrics"><div><strong>${rangePrice(place)}</strong><small>${place.menu.length ? "Estimasi dari menu ilustratif" : "Lihat informasi outlet"}</small></div><div><strong>${hoursText(place)}</strong><small>Status buka belum diketahui</small></div><div><strong>${esc(distanceText(place))}</strong><small>Dari titik acuan ITS, bukan rute perjalanan</small></div></div><p id="share-status" role="status"></p></div></div>
   <div class="detail-columns"><div><section class="panel detail-block"><h2>${place.menu.length ? "Menu Ilustratif" : "Menu"}</h2>${place.menu.length ? "<p>Pilihan menu dan harga ilustratif.</p>" : ""}<div class="detail-menu-grid">${place.menu.map(menu => `<article><strong>${esc(menu.name)}</strong><p>${rupiah(menu.price)}</p><small>${esc(menu.category)}</small></article>`).join('') || '<p>Menu belum tersedia.</p>'}</div></section><section class="panel detail-block"><h2>Ulasan</h2><p>Belum tersedia ulasan pengguna untuk outlet ini.</p></section></div>
   <section class="panel detail-block"><h2>Informasi Tempat</h2><dl class="place-facts"><dt>Alamat</dt><dd>${esc(place.address || 'Alamat lengkap belum didata')}</dd><dt>Area</dt><dd>${esc(place.area)}</dd><dt>Fasilitas</dt><dd>${place.facilities.length ? place.facilities.map(value => `<span class="card-tag">${esc(value)}</span>`).join('') : 'Belum didata'}</dd><dt>Jam operasional</dt><dd>${hoursText(place)}</dd></dl><h2>Lokasi</h2><p>${place.position ? 'Lokasi outlet berdasarkan koordinat pada katalog.' : 'Koordinat belum tersedia. Outlet ini tidak ditandai pada peta.'}</p>${place.position ? `<a class="button secondary" href="#peta/${encodeURIComponent(place.id)}">Lihat di Peta</a>` : ''}${mapsUrl ? ` <a class="button secondary" href="${esc(mapsUrl)}" target="_blank" rel="noopener noreferrer">Buka tautan Maps</a>` : ''}</section>
   <div><section class="panel detail-block"><h2>Asal Data</h2>${osmUrl ? `<p>Data: <a href="${esc(osmUrl)}" target="_blank" rel="noopener noreferrer">? OpenStreetMap contributors</a> ? <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL</a></p>` : ""}${place.photoUrl && mapsUrl ? `<p>Foto: <a class="photo-credit-link" href="${esc(mapsUrl)}" target="_blank" rel="noopener noreferrer">Google Maps - ${esc(place.name)}</a></p>` : ""}<p>Nama dan lokasi dari katalog outlet. ${place.menu.length ? "Menu dan harga bersifat ilustratif." : "Menu dan harga belum tersedia dari sumber."}</p></section><section class="panel detail-block"><h2>Outlet di Sekitar Tempat Ini</h2>${nearby.length ? nearby.map(item => `<a class="nearby-item" href="#detail/${encodeURIComponent(item.id)}">${photo(item)}<span><b>${esc(item.name)}</b><br>${FoodCatalog.distance(place.position, item.position).toFixed(2)} km · garis lurus dari outlet ini</span></a>`).join('') : '<p>Lokasi belum cukup untuk menghitung outlet sekitar.</p>'}</section></div></div>`;
@@ -241,14 +306,27 @@ function renderDetail(place) {
 }
 
 function route() {
+  setMobileNavOpen(false, find('#primary-nav').contains(document.activeElement));
+  setMapSearchOpen(false);
   setExploreFiltersOpen(false);
   const [requested, rawId] = location.hash.slice(1).split('/');
   let id; try { id = decodeURIComponent(rawId || ''); } catch { id = ''; }
-  const page = ['beranda', 'jelajahi', 'detail', 'peta'].includes(requested) ? requested : 'beranda';
+  const accountPage = ['masuk', 'daftar'].includes(requested);
+  const wasAccountPage = !find('#akun').hidden;
+  const page = accountPage ? 'akun' : ['beranda', 'jelajahi', 'detail', 'peta'].includes(requested) ? requested : 'beranda';
   document.querySelectorAll('.page').forEach(section => { section.hidden = section.id !== page; });
   document.querySelectorAll('.bar nav a').forEach(link => {
-    if (link.hash === '#' + page) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    if (link.hash.split('/')[0] === '#' + (accountPage ? requested : page)) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   });
+  document.querySelectorAll('.header-account').forEach(link => {
+    if (link.hash.split('/')[0] === '#' + requested) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  });
+  if (accountPage) {
+    FoodAuthUI.render(requested, id);
+    if (!wasAccountPage) { window.scrollTo(0, 0); animateRoute(page, requested); }
+    return;
+  }
+  FoodAuthUI.leave();
   if (!catalogReady) return;
   const place = places.find(item => item.id === id);
   if (page === 'detail') {
@@ -256,7 +334,7 @@ function route() {
   }
   if (page === 'jelajahi') { renderResults(); requestAnimationFrame(() => fitFilterPanel()); }
   if (page === 'peta') {
-    setMapListOpen(false);
+    mapScope = null;
     mapCardOpen = false;
     if (place) { FoodMapChat.release(false); mapCategory = ''; find('#map-query').value = ''; selected = place; }
     renderMap();
@@ -275,51 +353,83 @@ function explore(category = '', query = '') {
   location.hash = 'jelajahi'; renderResults();
 }
 
-function mapPoint(position) {
-  const positions = places.filter(place => place.position).map(place => place.position).concat([campusCenter]);
-  const lats = positions.map(p => p[0]), lngs = positions.map(p => p[1]);
-  const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-  return { x: 8 + (position[1] - minLng) / (maxLng - minLng || 1) * 84, y: 8 + (maxLat - position[0]) / (maxLat - minLat || 1) * 84 };
+function focusMapCluster(index) {
+  const group = mapClusterGroups[index];
+  if (!group) return;
+  mapScope = new Set(group.map(item => item.place.id));
+  selected = undefined; mapCardOpen = false;
+  if (liveMap) liveMap.fitBounds(group.map(item => item.place.position), { padding: [60, 60], maxZoom: 19, animate: !reducedMotion.matches });
+  renderMap();
+  if (!liveMap) find('#markers button')?.focus({ preventScroll: true });
+}
+
+function renderLiveMarkers(located) {
+  liveMarkers.clearLayers();
+  let groups = FoodMapClusters.group(located, place => liveMap.latLngToContainerPoint(place.position), mapCardOpen ? selected?.id : null);
+  const spread = mapScope && groups.length === 1 && groups[0].length > 1 && liveMap.getZoom() >= 19;
+  if (spread) groups = FoodMapClusters.spread(groups[0], FoodMapClusters.center(groups[0])).map(item => [item]);
+  for (const group of groups) {
+    if (group.length === 1) {
+      const place = group[0].place;
+      const icon = L.divIcon({ className: 'live-pin', html: `<span style="--pin-color:${categoryColors[place.category]}">${categoryIcon(place.category)}</span>`, iconSize: [38, 38], iconAnchor: [19, 19] });
+      const position = spread ? liveMap.containerPointToLatLng([group[0].point.x, group[0].point.y]) : place.position;
+      L.marker(position, { icon, title: place.name, alt: place.name }).on('click', () => chooseMapPlace(place.id)).addTo(liveMarkers);
+    } else {
+      const position = [0, 1].map(axis => group.reduce((sum, item) => sum + item.place.position[axis], 0) / group.length);
+      const icon = L.divIcon({ className: 'map-live-cluster', html: `<span>${group.length}</span>`, iconSize: [48, 48], iconAnchor: [24, 24] });
+      L.marker(position, { icon, title: `${group.length} outlet; perbesar area`, alt: `${group.length} outlet` }).on('click', () => {
+        mapScope = new Set(group.map(item => item.place.id));
+        selected = undefined; mapCardOpen = false;
+        liveMap.fitBounds(group.map(item => item.place.position), { padding: [60, 60], maxZoom: 19, animate: !reducedMotion.matches });
+        renderMap();
+      }).addTo(liveMarkers);
+    }
+  }
+  if (clusteredLiveMap !== liveMap) {
+    clusteredLiveMap = liveMap;
+    liveMap.on('zoomend moveend', renderMap);
+  }
 }
 
 function renderMap() {
   if (!catalogReady) return;
   let matched = FoodCatalog.search(places, { query: find('#map-query').value, category: mapCategory });
   if (FoodMapChat.criteria) matched = FoodCatalog.search(matched, FoodAI.toSearch(FoodMapChat.criteria));
-  const manualOrder = find('#map-sort').value === 'near' ? 'nearest' : find('#map-sort').value;
-  const visible = FoodCatalog.sort(matched, manualOrder || FoodMapChat.criteria?.sort);
+  const criteriaKey = JSON.stringify([find('#map-query').value, mapCategory, FoodMapChat.criteria]);
+  if (criteriaKey !== lastMapCriteria) { mapScope = null; lastMapCriteria = criteriaKey; }
+  const visible = FoodCatalog.sort(matched, FoodMapChat.criteria?.sort);
   if (!visible.includes(selected)) { selected = undefined; mapCardOpen = false; }
   const located = visible.filter(place => place.position);
-  find('#map-count').textContent = `Daftar Outlet (${visible.length})`;
-  find('#map-list').innerHTML = visible.map(place => `<button type="button" class="map-place" data-map-place="${esc(place.id)}" aria-pressed="${place === selected && mapCardOpen}">${photo(place)}<span><b>${esc(place.name)}</b><small>${esc(distanceText(place))}</small><small>${rangePrice(place)} · ilustratif</small></span></button>`).join('') || '<p>Belum ada outlet yang cocok.</p>';
-  find('#markers').innerHTML = located.map(place => { const point = mapPoint(place.position); return `<button type="button" class="map-marker" data-map-place="${esc(place.id)}" aria-label="${esc(place.name)}" aria-pressed="${place === selected && mapCardOpen}" style="left:${point.x}%;top:${point.y}%;--pin-color:${categoryColors[place.category]}"><span>${categoryIcon(place.category)}</span></button>`; }).join('');
-  const center = mapPoint(campusCenter);
-  find('.map-drawing').innerHTML = `<defs><pattern id="coordinate-grid" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#f0edf8"/><path d="M0 0H40V40" fill="none" stroke="#ded8ec"/></pattern></defs><rect width="800" height="600" fill="url(#coordinate-grid)"/><circle cx="${center.x * 8}" cy="${center.y * 6}" r="8" fill="#15132b"/><text x="${center.x * 8 + 12}" y="${center.y * 6}" fill="#15132b" font-size="16">Acuan ITS</text><text x="24" y="565" fill="#514477" font-size="16">Skema koordinat · bukan peta jalan</text>`;
+  const active = mapScope ? located.filter(place => mapScope.has(place.id)) : located;
+  const stage = find('.map-stage').getBoundingClientRect();
+  const project = FoodMapClusters.projector(mapScope ? active : places.filter(place => place.position), stage.width, stage.height, campusCenter, Boolean(mapScope));
+  mapClusterGroups = FoodMapClusters.group(active, project, mapCardOpen ? selected?.id : null);
+  if (mapScope && mapClusterGroups.length === 1 && mapClusterGroups[0].length > 1) {
+    mapClusterGroups = FoodMapClusters.spread(mapClusterGroups[0], FoodMapClusters.center(mapClusterGroups[0])).map(item => [item]);
+  }
+  find('#markers').dataset.outletCount = String(active.length);
+  find('#markers').innerHTML = mapClusterGroups.map((group, index) => {
+    const point = FoodMapClusters.center(group);
+    if (group.length > 1) return `<button type="button" class="map-cluster" data-map-cluster="${index}" data-outlet-count="${group.length}" aria-label="Perbesar kelompok ${group.length} outlet" style="left:${point.x}px;top:${point.y}px">${group.length}</button>`;
+    const place = group[0].place;
+    return `<button type="button" class="map-marker" data-map-place="${esc(place.id)}" data-outlet-count="1" aria-label="${esc(place.name)}" aria-pressed="${place === selected && mapCardOpen}" style="left:${point.x}px;top:${point.y}px;--pin-color:${categoryColors[place.category]}"><span>${categoryIcon(place.category)}</span></button>`;
+  }).join('');
+  find('.map-drawing').innerHTML = '<defs><pattern id="location-grid" width="48" height="48" patternUnits="userSpaceOnUse"><rect width="48" height="48" fill="#f0eef7"/><path d="M0 0H48V48" stroke="#e4deed" fill="none"/></pattern></defs><rect width="800" height="600" fill="url(#location-grid)"/>';
+  find('#map-area-reset').hidden = !mapScope;
   find('#map-categories').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.category === mapCategory)));
   const card = find('#map-selection');
   card.hidden = !selected || !mapCardOpen;
   card.innerHTML = card.hidden ? '' : `<div class="map-popup-summary">${photo(selected)}<div><h3>${esc(selected.name)}</h3><p>${rangePrice(selected)} · ilustratif</p><p>${esc(distanceText(selected))}</p></div></div><button type="button" class="map-close secondary" aria-label="Tutup ringkasan">×</button><a class="button" href="#detail/${encodeURIComponent(selected.id)}">Lihat Detail →</a>`;
-  find('#map-status').textContent = `${liveMap && find('#live-map').classList.contains('ready') ? 'OSM' : 'Skema koordinat'} · ${located.length} penanda / ${visible.length} outlet${located.length < visible.length ? ' · ada lokasi belum tersedia' : ''}`;
-  if (liveMarkers) {
-    liveMarkers.clearLayers();
-    for (const place of located) {
-      const icon = L.divIcon({ className: 'live-pin', html: `<span style="--pin-color:${categoryColors[place.category]}">${categoryIcon(place.category)}</span>`, iconSize: [38, 38], iconAnchor: [19, 19] });
-      L.marker(place.position, { icon, title: place.name, alt: place.name }).on('click', () => chooseMapPlace(place.id)).addTo(liveMarkers);
-    }
-  }
+  find('#map-status').textContent = `${active.length} outlet di area ini · ${liveMap && find('#live-map').classList.contains('ready') ? 'Peta jalan' : 'Skema lokasi'}${located.length < visible.length ? ' · ada lokasi belum tersedia' : ''}`;
+  if (liveMarkers) renderLiveMarkers(active);
 }
 
 function chooseMapPlace(id) {
+  setMapSearchOpen(false);
+  FoodMotion.setPanel(find('#map-selection'), true, () => {});
+  if (mapScope && !mapScope.has(id)) mapScope = null;
   selected = places.find(place => place.id === id); mapCardOpen = true; renderMap();
-  if (window.matchMedia('(max-width: 690px)').matches) setMapListOpen(false);
   if (liveMap && selected?.position) liveMap.panTo(selected.position);
-}
-
-function setMapListOpen(open) {
-  if (open && window.matchMedia('(max-width: 999px)').matches) FoodMapChat.setOpen(false);
-  find('#map-outlet-panel').hidden = !open;
-  find('#toggle-map-list').setAttribute('aria-expanded', String(open));
-  find('#toggle-map-list').textContent = open ? '☰ Tutup Daftar' : '☰ Daftar Outlet';
 }
 
 async function activateMap() {
@@ -377,6 +487,25 @@ find('#results').addEventListener('click', event => {
   const active = saveFavorite(button.dataset.favorite); button.setAttribute('aria-pressed', String(active)); button.textContent = active ? '♥' : '♡';
 });
 find('#home-all').addEventListener('click', event => { event.preventDefault(); explore(); });
+document.querySelectorAll('.header-account, .header-account-shortcut, .mobile-account-links a').forEach(button => {
+  button.addEventListener('click', () => animateAccountButton(button));
+});
+find('#toggle-mobile-nav').addEventListener('click', () => setMobileNavOpen(find('#toggle-mobile-nav').getAttribute('aria-expanded') !== 'true'));
+find('#primary-nav').addEventListener('click', event => {
+  if (event.target.closest('a, button')) setMobileNavOpen(false, true);
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('#primary-nav, #toggle-mobile-nav')) setMobileNavOpen(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && find('#toggle-mobile-nav').getAttribute('aria-expanded') === 'true') {
+    setMobileNavOpen(false, true);
+  }
+});
+mobileNavMedia.addEventListener('change', () => {
+  setMobileNavOpen(false, find('#primary-nav').contains(document.activeElement));
+  setMapSearchOpen(false, find('#map-search-panel').contains(document.activeElement));
+});
 find('.header-search').addEventListener('click', () => { location.hash = 'beranda'; requestAnimationFrame(() => find('#home-query').focus()); });
 find('#home-search').addEventListener('submit', event => { event.preventDefault(); explore('', event.currentTarget.elements.q.value); queueMicrotask(searchWithAI); });
 filters.addEventListener('input', renderResults);
@@ -397,20 +526,20 @@ find('#explore-pagination').addEventListener('click', event => {
 find('#toggle-explore-filters').addEventListener('click', () => setExploreFiltersOpen(!find('#jelajahi').classList.contains('explore-filters-open')));
 for (const id of ['#close-explore-filters', '#explore-filter-backdrop']) find(id).addEventListener('click', () => { setExploreFiltersOpen(false); find('#toggle-explore-filters').focus(); });
 find('#map-query').addEventListener('input', () => { FoodMapChat.release(); renderMap(); });
-find('#map-sort').addEventListener('change', renderMap);
+find('#toggle-map-search').addEventListener('click', () => setMapSearchOpen(find('#toggle-map-search').getAttribute('aria-expanded') !== 'true', true));
+find('#close-map-search').addEventListener('click', () => setMapSearchOpen(false, true));
+document.addEventListener('click', event => {
+  if (!event.target.closest('#map-search-panel, #toggle-map-search')) setMapSearchOpen(false);
+});
 find('.bar nav a[href="#peta"]').addEventListener('click', () => {
-  setMapListOpen(false);
+  setMapSearchOpen(false);
   mapCardOpen = false;
   if (catalogReady) renderMap();
 });
-find('#toggle-map-list').addEventListener('click', () => setMapListOpen(find('#map-outlet-panel').hidden));
-find('#close-map-list').addEventListener('click', () => { setMapListOpen(false); find('#toggle-map-list').focus(); });
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && find('#peta').classList.contains('map-search-open')) setMapSearchOpen(false, true);
   if (event.key === 'Escape' && find('#jelajahi').classList.contains('explore-filters-open')) {
     setExploreFiltersOpen(false); find('#toggle-explore-filters').focus();
-  }
-  if (event.key === 'Escape' && !find('#peta').hidden && !find('#map-outlet-panel').hidden) {
-    setMapListOpen(false); find('#toggle-map-list').focus();
   }
 });
 // Header height changes when navigation wraps on mobile or when a route changes.
@@ -420,10 +549,20 @@ const headerObserver = new ResizeObserver(() => {
   if (liveMap && !find('#peta').hidden) requestAnimationFrame(() => liveMap?.invalidateSize({ pan: true, animate: false }));
 });
 headerObserver.observe(find('.top'));
+new ResizeObserver(() => {
+  if (catalogReady && !find('#peta').hidden) renderMap();
+}).observe(find('.map-stage'));
 window.addEventListener('resize', () => fitFilterPanel());
+find('#map-area-reset').addEventListener('click', () => {
+  mapScope = null; renderMap();
+  const positions = mapClusterGroups.flatMap(group => group.map(item => item.place.position));
+  if (liveMap && positions.length) liveMap.fitBounds(positions, { padding: [50, 50], maxZoom: 16, animate: !reducedMotion.matches });
+});
 find('#peta').addEventListener('click', event => {
+  const cluster = event.target.closest('[data-map-cluster]');
+  if (cluster) focusMapCluster(Number(cluster.dataset.mapCluster));
   const button = event.target.closest('[data-map-place]'); if (button) chooseMapPlace(button.dataset.mapPlace);
-  if (event.target.closest('.map-close')) { mapCardOpen = false; renderMap(); }
+  if (event.target.closest('.map-close')) FoodMotion.setPanel(find('#map-selection'), false, () => { mapCardOpen = false; renderMap(); });
 });
 mapControl.hidden = !canLoadTiles;
 mapControl.addEventListener('click', activateMap);
@@ -439,14 +578,14 @@ async function loadCatalog() {
     const catalog = FoodCatalog.load(await response.json());
     places = catalog.places; campusCenter = catalog.campusCenter; selected = undefined; catalogReady = true;
     if (!places.some(place => place.rating !== null)) {
-      for (const select of [filters.elements.sort, find('#map-sort')]) {
+      for (const select of [filters.elements.sort]) {
         const option = select.querySelector('option[value="rating"]');
         if (option) { option.disabled = true; option.textContent = 'Rating belum tersedia'; }
       }
     }
     status.textContent = '';
     status.hidden = true;
-    find('#recommendations').innerHTML = places.slice(0, 5).map(homeCard).join('');
+    renderHomeRecommendations();
     renderFilterGroups(); renderResults(); route();
   } catch {
     status.innerHTML = 'Katalog belum dapat dimuat. Buka website melalui server lokal atau GitHub Pages, lalu coba lagi. <button type="button" class="secondary" id="retry-catalog">Muat ulang katalog</button>';
@@ -457,11 +596,11 @@ FoodMapChat.init({
   isReady: () => catalogReady,
   getPlaces: () => places,
   photo, rangePrice,
-  closeList: () => setMapListOpen(false),
-  openList: () => setMapListOpen(true),
+  closeSearch: () => setMapSearchOpen(false),
   selectPlace: chooseMapPlace,
   applyCriteria(criteria) {
-    find('#map-query').value = ''; mapCategory = ''; find('#map-sort').value = '';
+    mapScope = null;
+    find('#map-query').value = ''; mapCategory = '';
     mapCardOpen = false; selected = undefined;
     renderMap();
     if (liveMap) {

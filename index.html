@@ -13,26 +13,68 @@
   <script src="catalog.js" defer></script>
   <script src="ai-contract.js" defer></script>
   <script src="ai-config.js" defer></script>
+  <script src="ui-motion.js" defer></script>
+  <script src="map-clusters.js" defer></script>
   <script src="map-chat.js" defer></script>
+  <script src="auth-ui.js" defer></script>
   <script src="app.js" defer></script>
 </head>
-<body>
+<body class="refined-home">
   <header class="top">
     <div class="wrap bar">
       <a class="brand" href="#beranda" aria-label="ITS Food Explorer — Beranda"><img class="brand-logo" src="assets/brand/logo-navbar.svg" width="232" height="52" alt="ITS Food Explorer" decoding="async" fetchpriority="high"></a>
-      <nav aria-label="Navigasi utama">
+      <button type="button" id="toggle-mobile-nav" class="mobile-nav-toggle" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="primary-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path class="menu-lines" d="M4 6h16M4 12h16M4 18h16"/><path class="menu-close" d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <nav id="primary-nav" aria-label="Navigasi utama">
         <a href="#beranda">Beranda</a><a href="#jelajahi">Jelajahi</a><a href="#peta">Peta</a><button type="button" class="home-about" popovertarget="about-home">Tentang</button>
+        <div class="mobile-account-links"><a class="button secondary" href="#masuk/customer">Masuk</a><a class="button" href="#daftar/outlet">Daftarkan outlet</a></div>
       </nav>
       <div class="header-actions">
         <button class="header-search" type="button" aria-label="Cari tempat makan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></button>
-        <button class="header-account" type="button" disabled title="Fitur belum tersedia">Masuk</button>
-        <button class="header-account primary" type="button" disabled title="Fitur belum tersedia">Daftar</button>
+        <a class="header-account button" href="#masuk/customer">Masuk</a>
+        <a class="header-account primary button" href="#daftar/customer">Daftar</a>
+        <a class="header-account-shortcut button secondary" href="#masuk/customer" aria-label="Masuk atau daftar akun"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg></a>
       </div>
       <div id="about-home" popover><strong>ITS Food Explorer</strong><p>Katalog outlet sekitar ITS. Pencarian AI membantu memahami kebutuhanmu; menu dan harga yang tersedia masih ilustratif.</p></div>
     </div>
   </header>
   <div id="catalog-status" class="catalog-notice" role="status">Memuat katalog outlet…</div>
   <main class="wrap">
+    <section id="akun" class="page" hidden>
+      <div class="auth-shell">
+        <aside class="auth-story" aria-labelledby="auth-story-title">
+          <span class="auth-eyebrow">KULINER SEKITAR KAMPUS</span>
+          <h2 id="auth-story-title">Selera berbeda.<br>Tempatnya di sini.</h2>
+          <p id="auth-story-description">Temukan pilihan makan di sekitar ITS dan simpan tempat yang ingin kamu coba.</p>
+          <ul id="auth-benefits"></ul>
+          <div class="auth-story-art" aria-hidden="true"><svg viewBox="1024 84 648 517" preserveAspectRatio="xMidYMid slice"><image href="UI/1.png" width="1672" height="941"/></svg></div>
+          <div class="auth-art-caption"><span class="auth-caption-icon" aria-hidden="true">♡</span><span>Dari sekitar kampus,<br>untuk setiap selera.</span></div>
+        </aside>
+        <div class="auth-form-wrap">
+          <a href="#beranda" class="auth-back">&larr; Kembali menjelajah</a>
+          <div class="auth-mode-switch" aria-label="Pilihan halaman akun"><a id="auth-login-tab" href="#masuk/customer">Masuk</a><a id="auth-register-tab" href="#daftar/customer">Daftar</a></div>
+          <div class="auth-heading"><h1 id="auth-title">Selamat datang kembali.</h1><p id="auth-subtitle">Masuk untuk melanjutkan perjalanan kulinermu.</p></div>
+          <form id="auth-form" method="post" aria-labelledby="auth-title">
+            <fieldset class="auth-role-picker"><legend>Aku ingin masuk sebagai</legend>
+              <label class="auth-role-card"><input type="radio" name="account_role" value="customer" checked><span class="auth-role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span><span><strong>Customer</strong><small>Cari tempat makan</small></span></label>
+              <label class="auth-role-card"><input type="radio" name="account_role" value="outlet"><span class="auth-role-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 5 3h14l2 7M4 10v11h16V10M3 10c0 3 4 3 4 0 0 3 5 3 5 0 0 3 5 3 5 0 0 3 4 3 4 0M9 21v-7h6v7"/></svg></span><span><strong>Pemilik outlet</strong><small>Kelola usahamu</small></span></label>
+            </fieldset>
+            <p class="auth-role-note" id="auth-role-note">Akun customer untuk fitur pribadi. Jelajahi kuliner tetap bisa tanpa akun.</p>
+            <div class="auth-fields">
+              <div class="auth-field" id="auth-name-field" hidden><label for="auth-name">Nama lengkap</label><input id="auth-name" name="full_name" type="text" autocomplete="name" maxlength="100" placeholder="Nama lengkapmu"></div>
+              <div class="auth-field" id="auth-outlet-field" hidden><label for="auth-outlet-name">Nama outlet</label><input id="auth-outlet-name" name="outlet_name" type="text" autocomplete="organization" maxlength="120" placeholder="Nama usaha kulinermu"></div>
+              <div class="auth-field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="nama@email.com" required></div>
+              <div class="auth-field"><div class="auth-label-row"><label for="auth-password">Kata sandi</label><button type="button" id="auth-forgot" class="auth-text-button">Lupa kata sandi?</button></div><div class="auth-password-wrap"><input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required><button type="button" class="auth-eye" data-password-toggle="auth-password" aria-label="Tampilkan kata sandi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><small id="auth-password-hint" hidden>Gunakan minimal 8 karakter.</small></div>
+              <div class="auth-field" id="auth-confirm-field" hidden><label for="auth-confirm">Ulangi kata sandi</label><div class="auth-password-wrap"><input id="auth-confirm" name="password_confirmation" type="password" autocomplete="new-password" placeholder="Masukkan kembali kata sandi"><button type="button" class="auth-eye" data-password-toggle="auth-confirm" aria-label="Tampilkan konfirmasi kata sandi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><small id="auth-confirm-error" class="auth-field-error" hidden>Kata sandi belum sama. Periksa kembali.</small></div>
+            </div>
+            <p id="auth-feedback" class="auth-feedback" role="status" aria-live="polite" tabindex="-1" hidden></p>
+            <button type="submit" id="auth-submit" class="auth-submit" disabled>Masuk <span aria-hidden="true">&rarr;</span></button>
+            <p class="auth-preview-note">Pratinjau formulir. Pembuatan akun dan login belum diaktifkan.</p>
+          </form>
+          <p class="auth-switch-prompt"><span id="auth-switch-copy">Belum punya akun?</span> <a id="auth-switch-link" href="#daftar/customer">Daftar sekarang</a></p>
+          <a class="auth-guest-link" href="#jelajahi">Lanjut jelajahi tanpa akun &rarr;</a>
+        </div>
+      </div>
+    </section>
     <section id="beranda" class="page">
       <div class="home-hero">
         <svg class="campus-art" viewBox="1024 84 648 517" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
@@ -40,14 +82,15 @@
         </svg>
         <div class="home-wrap hero-content">
           <span class="pill">Jelajahi Kuliner Sekitar ITS</span>
-          <h1>Cari Tempat Makan<br class="desktop-break"> Favoritmu di <em>Sekitar ITS</em></h1>
-          <p>Temukan rekomendasi tempat makan sesuai selera, lokasi, dan budget.<br class="desktop-break"> Semua informasi kuliner favorit mahasiswa ITS dalam satu platform.</p>
+          <h1>Cari Tempat Makan<br>Favoritmu di <em>Sekitar ITS</em></h1>
+          <p>Temukan kuliner sesuai selera dan budgetmu.</p>
           <form id="home-search" class="home-search">
             <label class="sr-only" for="home-query">Cari tempat atau menu</label>
             <span class="search-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></span>
-            <input id="home-query" name="q" type="search" maxlength="300" placeholder="Mau makan apa? Contoh: ayam di luar kampus maksimal 15 ribu">
+            <input id="home-query" name="q" type="search" maxlength="300" placeholder="Cari tempat atau menu">
             <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg> Cari</button>
           </form>
+          <div class="home-category-heading"><span>Kategori kuliner</span><small>Geser untuk lainnya &rarr;</small></div>
           <div id="categories" class="home-categories" aria-label="Jelajahi kategori"></div>
         </div>
       </div>
@@ -72,15 +115,15 @@
             <image href="UI/2.png" width="1672" height="941"/>
           </svg>
           <h1>Jelajahi Kuliner</h1>
-          <p>Temukan tempat makan sesuai selera, lokasi, dan kebutuhanmu.</p>
+          <p>Temukan tempat makan yang pas buatmu.</p>
           <div class="explore-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
             <label class="sr-only" for="explore-query">Cari tempat atau menu</label>
-            <input id="explore-query" form="filters" name="q" type="search" maxlength="300" placeholder="Contoh: ayam di luar kampus maksimal 15 ribu">
+            <input id="explore-query" form="filters" name="q" type="search" maxlength="300" placeholder="Cari tempat atau makanan">
             <button form="filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg> Cari</button>
           </div>
         </div>
-        <div class="ai-search-options"><label><input id="use-ai" type="checkbox" checked> Bantu pencarian dengan AI</label><button id="search-without-ai" class="secondary" type="button" hidden>Cari biasa</button></div>
+        <div class="ai-search-options"><label><input id="use-ai" type="checkbox" checked> Gunakan pencarian AI</label><button id="search-without-ai" class="secondary" type="button" hidden>Cari biasa</button></div>
         <p id="ai-search-status" class="ai-search-status" role="status" aria-live="polite" hidden></p>
         <div id="explore-categories" class="explore-categories" aria-label="Kategori kuliner"></div>
         <div class="results-toolbar">
@@ -104,19 +147,6 @@
       <div id="place-detail"></div>
     </section>
     <section id="peta" class="page" hidden>
-      <aside class="map-sidebar" id="map-outlet-panel" aria-labelledby="map-count" hidden>
-        <div class="map-list-heading">
-          <h2 id="map-count">Daftar Tempat Makan</h2>
-          <button type="button" id="close-map-list" class="secondary" aria-label="Tutup daftar outlet">×</button>
-        </div>
-        <div class="map-list-sort">
-          <label for="map-sort">Urutkan</label>
-          <select id="map-sort" aria-label="Urutkan tempat">
-            <option value="">Paling relevan</option><option value="near">Jarak terdekat</option><option value="rating">Rating tertinggi</option>
-          </select>
-        </div>
-        <div id="map-list"></div>
-      </aside>
       <div class="map-stage">
         <div class="map-canvas" id="map-scheme">
           <svg class="map-drawing" viewBox="0 0 800 600" preserveAspectRatio="none" aria-hidden="true">
@@ -147,16 +177,18 @@
           </form>
           <p class="map-chat-footnote">Hasil dari katalog · harga menu masih ilustratif</p>
         </aside>
-        <div class="map-tools">
+        <button type="button" id="toggle-map-search" class="map-search-toggle" aria-expanded="false" aria-controls="map-search-panel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg> Cari outlet</button>
+        <div class="map-tools" id="map-search-panel">
+          <button type="button" id="close-map-search" class="secondary" aria-label="Tutup pencarian peta">×</button>
           <h1>Peta Kuliner <span>Sekitar ITS</span></h1>
           <label class="sr-only" for="map-query">Cari outlet atau menu pada peta</label>
           <input id="map-query" type="search" placeholder="Cari outlet atau menu…">
           <div id="map-categories" class="map-categories" aria-label="Kategori tempat makan"></div>
         </div>
         <div class="map-topbar">
-          <button type="button" id="toggle-map-list" aria-expanded="false" aria-controls="map-outlet-panel">☰ Daftar Outlet</button>
           <button type="button" id="enable-map" class="secondary" hidden>Aktifkan peta OSM</button>
         </div>
+        <button type="button" id="map-area-reset" hidden>&larr; Semua area</button>
         <p id="map-status" role="status">Skema peta lokal</p>
         <div id="map-selection" aria-live="polite" hidden></div>
         <details class="map-legend"><summary>Kategori tempat makan</summary><div id="legend-items"></div></details>

@@ -7,14 +7,16 @@
   const smallScreen = () => window.matchMedia('(max-width: 999px)').matches;
 
   function setOpen(open, focus = false) {
-    $('#map-chat-panel').hidden = !open;
-    $('#peta').classList.toggle('map-chat-open', open);
     $('#toggle-map-chat').setAttribute('aria-expanded', String(open));
-    if (open) {
-      callbacks?.closeList();
-      requestAnimationFrame(() => { $('#map-chat-messages').scrollTop = $('#map-chat-messages').scrollHeight; });
-    }
-    if (focus) (open ? $('#map-chat-input') : $('#toggle-map-chat')).focus({ preventScroll: true });
+    root.FoodMotion.setPanel($('#map-chat-panel'), open, () => {
+      $('#map-chat-panel').hidden = !open;
+      $('#peta').classList.toggle('map-chat-open', open);
+      if (open) {
+        callbacks?.closeSearch();
+        requestAnimationFrame(() => { $('#map-chat-messages').scrollTop = $('#map-chat-messages').scrollHeight; });
+      }
+      if (focus) (open ? $('#map-chat-input') : $('#toggle-map-chat')).focus({ preventScroll: true });
+    });
   }
 
   function appendMessage(role, text, results = [], criteria = null) {
@@ -40,11 +42,10 @@
       }
       article.append(cards);
       if (results.length > 5) {
-        const more = document.createElement('button'); more.type = 'button'; more.className = 'map-chat-more secondary'; more.textContent = `Lihat semua ${results.length} outlet`;
+        const more = document.createElement('button'); more.type = 'button'; more.className = 'map-chat-more secondary'; more.textContent = `Lihat semua ${results.length} outlet di peta`;
         more.addEventListener('click', () => {
-          currentCriteria = root.FoodAI.validate(criteria); callbacks.applyCriteria(currentCriteria); updateSummary();
-          if (smallScreen()) setOpen(false);
-          callbacks.openList();
+          currentCriteria = root.FoodAI.validate(criteria);
+          setOpen(false, true); callbacks.applyCriteria(currentCriteria); updateSummary();
         }); article.append(more);
       }
     }
@@ -132,7 +133,7 @@
     setOpen, release,
     init(options) {
       callbacks = options; reset();
-      setOpen(!smallScreen());
+      setOpen(false);
       $('#map-chat-form').addEventListener('submit', submit);
       $('#toggle-map-chat').addEventListener('click', () => setOpen(true, true));
       $('#close-map-chat').addEventListener('click', () => setOpen(false, true));
