@@ -385,6 +385,11 @@ function renderLiveMarkers(located) {
       }).addTo(liveMarkers);
     }
   }
+  const devicePosition = FoodMapChat.devicePosition;
+  if (devicePosition) {
+    const icon = L.divIcon({ className: 'map-device-pin', iconSize: [18, 18], iconAnchor: [9, 9] });
+    L.marker(devicePosition, { icon, title: 'Lokasi kamu', keyboard: false, interactive: false }).addTo(liveMarkers);
+  }
   if (clusteredLiveMap !== liveMap) {
     clusteredLiveMap = liveMap;
     liveMap.on('zoomend moveend', renderMap);
@@ -393,16 +398,19 @@ function renderLiveMarkers(located) {
 
 function renderMap() {
   if (!catalogReady) return;
-  let matched = FoodCatalog.search(places, { query: find('#map-query').value, category: mapCategory });
-  if (FoodMapChat.criteria) matched = FoodCatalog.search(matched, FoodAI.toSearch(FoodMapChat.criteria));
-  const criteriaKey = JSON.stringify([find('#map-query').value, mapCategory, FoodMapChat.criteria]);
+  const matched = FoodCatalog.search(places, { query: find('#map-query').value, category: mapCategory });
+  const criteriaKey = JSON.stringify([find('#map-query').value, mapCategory, FoodMapChat.criteria, FoodMapChat.distanceOrigin]);
   if (criteriaKey !== lastMapCriteria) { mapScope = null; lastMapCriteria = criteriaKey; }
-  const visible = FoodCatalog.sort(matched, FoodMapChat.criteria?.sort);
+  const visible = FoodMapChat.search(matched);
   if (!visible.includes(selected)) { selected = undefined; mapCardOpen = false; }
   const located = visible.filter(place => place.position);
   const active = mapScope ? located.filter(place => mapScope.has(place.id)) : located;
   const stage = find('.map-stage').getBoundingClientRect();
   const project = FoodMapClusters.projector(mapScope ? active : places.filter(place => place.position), stage.width, stage.height, campusCenter, Boolean(mapScope));
+  const pin = find('#map-device-pin'), devicePosition = FoodMapChat.devicePosition;
+  const devicePoint = devicePosition && project({ position: devicePosition });
+  pin.hidden = !devicePoint || devicePoint.x < 0 || devicePoint.x > stage.width || devicePoint.y < 0 || devicePoint.y > stage.height;
+  if (!pin.hidden) { pin.style.left = `${devicePoint.x}px`; pin.style.top = `${devicePoint.y}px`; }
   mapClusterGroups = FoodMapClusters.group(active, project, mapCardOpen ? selected?.id : null);
   if (mapScope && mapClusterGroups.length === 1 && mapClusterGroups[0].length > 1) {
     mapClusterGroups = FoodMapClusters.spread(mapClusterGroups[0], FoodMapClusters.center(mapClusterGroups[0])).map(item => [item]);
@@ -419,9 +427,10 @@ function renderMap() {
   find('#map-categories').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.category === mapCategory)));
   const card = find('#map-selection');
   card.hidden = !selected || !mapCardOpen;
-  card.innerHTML = card.hidden ? '' : `<div class="map-popup-summary">${photo(selected)}<div><h3>${esc(selected.name)}</h3><p>${rangePrice(selected)} · ilustratif</p><p>${esc(distanceText(selected))}</p></div></div><button type="button" class="map-close secondary" aria-label="Tutup ringkasan">×</button><a class="button" href="#detail/${encodeURIComponent(selected.id)}">Lihat Detail →</a>`;
+  card.innerHTML = card.hidden ? '' : `<div class="map-popup-summary">${photo(selected)}<div><h3>${esc(selected.name)}</h3><p>${rangePrice(selected)} · ilustratif</p><p>${esc(FoodMapChat.deviceDistanceText(selected) || distanceText(selected))}</p></div></div><button type="button" class="map-close secondary" aria-label="Tutup ringkasan">×</button><a class="button" href="#detail/${encodeURIComponent(selected.id)}">Lihat Detail →</a>`;
   find('#map-status').textContent = `${active.length} outlet di area ini · ${liveMap && find('#live-map').classList.contains('ready') ? 'Peta jalan' : 'Skema lokasi'}${located.length < visible.length ? ' · ada lokasi belum tersedia' : ''}`;
   if (liveMarkers) renderLiveMarkers(active);
+  return located;
 }
 
 function chooseMapPlace(id) {
@@ -598,14 +607,15 @@ FoodMapChat.init({
   photo, rangePrice,
   closeSearch: () => setMapSearchOpen(false),
   selectPlace: chooseMapPlace,
-  applyCriteria(criteria) {
+  renderLocation: renderMap,
+  applyCriteria() {
     mapScope = null;
     find('#map-query').value = ''; mapCategory = '';
     mapCardOpen = false; selected = undefined;
-    renderMap();
+    const located = renderMap();
     if (liveMap) {
-      const results = criteria ? FoodCatalog.search(places, FoodAI.toSearch(criteria)) : places;
-      const positions = results.filter(place => place.position).map(place => place.position);
+      const positions = located.map(place => place.position);
+      if (FoodMapChat.distanceOrigin) positions.push(FoodMapChat.distanceOrigin);
       const desktop = !window.matchMedia('(max-width: 999px)').matches && !find('#map-chat-panel').hidden;
       if (positions.length) liveMap.fitBounds(positions, { paddingTopLeft: [desktop ? 400 : 40, 40], paddingBottomRight: [40, 40], maxZoom: 16, animate: !reducedMotion.matches });
     }

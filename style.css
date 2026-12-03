@@ -181,7 +181,6 @@ body:has(#jelajahi:not([hidden])) .bar { min-height: 64px; }
 .explore-filter-group small { font-size: .85em; color: #535a85; }
 .explore-content { min-width: 0; background: #f8f8fc; padding-bottom: 24px; }
 .explore-hero { position: relative; isolation: isolate; padding: clamp(22px, 2.2vw, 42px) clamp(15px, 2.3vw, 40px) 0; background: linear-gradient(150deg,#e9eafb,#d6dff9 72%,#edf0fc); }
-.explore-campus { position: absolute; right: 0; top: 0; height: 100%; width: 49%; z-index: -1; mask-image: linear-gradient(to right,transparent,#000 26%); }
 .explore-hero h1 { font-size: clamp(1.8rem, 2.25vw, 2.6rem); margin: 0 0 4px; font-weight: 800; }
 .explore-hero p { margin: 0 0 8px; color: #362e78; font-size: clamp(.94rem, 1.12vw, 1.18rem); }
 .explore-search { display: flex; align-items: center; gap: 10px; min-height: 51px; padding: 4px 7px 4px 14px; background: white; border: 1px solid #e3ddff; border-radius: 16px; box-shadow: 0 5px 12px #21175a12; transform: translateY(9px); }
@@ -238,7 +237,6 @@ body:has(#jelajahi:not([hidden])) .bar { min-height: 64px; }
   #filter-groups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .results-toolbar { flex-wrap: wrap; }
   .explore-search button { min-width: 70px; padding-inline: 9px; }
-  .explore-campus { opacity: .45; }
 }
 @media (max-width: 380px) { .explore-results { grid-template-columns: 1fr; } }
 
@@ -454,6 +452,11 @@ main:has(#peta:not([hidden])) { width: 100%; }
 .map-chat-symbol { display: grid; place-items: center; flex: none; width: 35px; height: 35px; border-radius: 12px; color: white; background: var(--primary); font-size: 1.3rem; }
 .map-chat-heading h2 { margin: 0 0 4px; font-size: .94rem; }
 .map-chat-heading p { margin: 0; font-size: .7rem; line-height: 1.4; }
+.map-chat-location { display: flex; align-items: center; flex-wrap: wrap; flex: none; gap: 6px 10px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #eeebf6; }
+#map-chat-location { min-height: 38px; padding: 6px 10px; font-size: .75rem; }
+#map-chat-location-status { flex: 1 1 120px; font-size: .72rem; line-height: 1.4; color: var(--muted); }
+.map-device-pin { width: 18px; height: 18px; border: 3px solid #fff; border-radius: 50%; background: #1769d2; box-shadow: 0 0 0 4px #1769d24d; }
+#map-device-pin { position: absolute; z-index: 2; transform: translate(-50%, -50%); pointer-events: none; }
 #close-map-chat { margin-left: auto; flex: none; width: 30px; min-height: 30px; padding: 0; font-size: 1.2rem; background: #f3f0fb; }
 .map-chat-messages { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px; scrollbar-width: thin; }
 .map-chat-message { max-width: 100%; margin-bottom: 14px; padding: 12px; border-radius: 15px 15px 15px 4px; background: #fff; border: 1px solid #eae5f5; }
@@ -605,7 +608,6 @@ button, .button { transition: background-color 160ms ease, color 160ms ease, bor
 [hidden] { display: none !important; }
 body:not(:has(#beranda:not([hidden]))) .header-account:disabled { opacity: .4; cursor: default; filter: saturate(.3); }
 #jelajahi .explore-hero { background: #f0edff; padding-top: 26px; padding-bottom: 8px; }
-#jelajahi .explore-campus { display: none; }
 #jelajahi .explore-hero h1 { font-size: 30px; letter-spacing: -.04em; }
 #jelajahi .explore-hero p { font-size: 15px; margin-top: 8px; color: #5c5770; }
 #jelajahi .explore-search { transform: none; margin-top: 20px; border-radius: 14px; box-shadow: 0 3px 12px #31205c08; }

@@ -51,7 +51,8 @@
   function matchesCategory(place, category) {
     return !category || normalize(place.category) === normalize(category) || place.menu.some(item => normalize(item.category) === normalize(category));
   }
-  function search(places, criteria = {}) {
+  const distanceFrom = (place, origin) => origin ? distance(origin, place.position) : place.distance;
+  function search(places, criteria = {}, origin = null) {
     const query = queryText(criteria.query);
     const words = query.split(/\s+/).filter(Boolean);
     return places.filter(place => {
@@ -65,7 +66,10 @@
       if (criteria.areas?.length && !criteria.areas.includes(place.area)) return false;
       if (criteria.campusAreas?.length && !criteria.campusAreas.includes(place.campusArea)) return false;
       if (criteria.facilities?.length && !criteria.facilities.every(value => place.facilities.includes(value))) return false;
-      if (criteria.maxDistanceKm != null && (place.distance === null || place.distance > criteria.maxDistanceKm)) return false;
+      if (criteria.maxDistanceKm != null) {
+        const km = distanceFrom(place, origin);
+        if (km == null || km > criteria.maxDistanceKm) return false;
+      }
       const foods = criteria.foods || [], bands = criteria.priceBands || [];
       // Food and budget must match the same menu item. Name/menu queries also constrain budget matching.
       const namedPlace = !criteria.strictMenuQuery && normalize(place.name).includes(query);
@@ -76,12 +80,12 @@
       return true;
     });
   }
-  function sort(places, order) {
+  function sort(places, order, origin = null) {
     const known = value => value === null || value === undefined ? Infinity : value;
     const minPrice = place => place.menu.length ? Math.min(...place.menu.map(item => item.price)) : null;
-    return [...places].sort((a, b) => order === 'nearest' ? known(a.distance) - known(b.distance) : order === 'price' ? known(minPrice(a)) - known(minPrice(b)) : order === 'rating' ? known(a.rating === null ? null : -a.rating) - known(b.rating === null ? null : -b.rating) : 0);
+    return [...places].sort((a, b) => order === 'nearest' ? known(distanceFrom(a, origin)) - known(distanceFrom(b, origin)) : order === 'price' ? known(minPrice(a)) - known(minPrice(b)) : order === 'rating' ? known(a.rating === null ? null : -a.rating) - known(b.rating === null ? null : -b.rating) : 0);
   }
-  const api = { load, search, sort, distance, coordinates, escape, matchesCategory };
+  const api = { load, search, sort, distance, distanceFrom, coordinates, escape, matchesCategory };
   root.FoodCatalog = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

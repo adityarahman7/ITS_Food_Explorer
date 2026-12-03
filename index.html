@@ -10,14 +10,14 @@
   <link rel="icon" href="assets/brand/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/brand/logo-icon.png">
   <link rel="stylesheet" href="style.css">
-  <script src="catalog.js" defer></script>
-  <script src="ai-contract.js" defer></script>
-  <script src="ai-config.js" defer></script>
-  <script src="ui-motion.js" defer></script>
-  <script src="map-clusters.js" defer></script>
-  <script src="map-chat.js" defer></script>
-  <script src="auth-ui.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="js/catalog.js" defer></script>
+  <script src="js/ai-contract.js" defer></script>
+  <script src="js/ai-config.js" defer></script>
+  <script src="js/ui-motion.js" defer></script>
+  <script src="js/map-clusters.js" defer></script>
+  <script src="js/map-chat.js" defer></script>
+  <script src="js/auth-ui.js" defer></script>
+  <script src="js/app.js" defer></script>
 </head>
 <body class="refined-home">
   <header class="top">
@@ -46,7 +46,7 @@
           <h2 id="auth-story-title">Selera berbeda.<br>Tempatnya di sini.</h2>
           <p id="auth-story-description">Temukan pilihan makan di sekitar ITS dan simpan tempat yang ingin kamu coba.</p>
           <ul id="auth-benefits"></ul>
-          <div class="auth-story-art" aria-hidden="true"><svg viewBox="1024 84 648 517" preserveAspectRatio="xMidYMid slice"><image href="UI/1.png" width="1672" height="941"/></svg></div>
+          <div class="auth-story-art" aria-hidden="true"><svg viewBox="1024 84 648 517" preserveAspectRatio="xMidYMid slice"><image href="assets/images/hero-campus.webp" x="1024" y="84" width="648" height="517"/></svg></div>
           <div class="auth-art-caption"><span class="auth-caption-icon" aria-hidden="true">♡</span><span>Dari sekitar kampus,<br>untuk setiap selera.</span></div>
         </aside>
         <div class="auth-form-wrap">
@@ -78,7 +78,7 @@
     <section id="beranda" class="page">
       <div class="home-hero">
         <svg class="campus-art" viewBox="1024 84 648 517" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-          <image href="UI/1.png" width="1672" height="941"/>
+          <image href="assets/images/hero-campus.webp" x="1024" y="84" width="648" height="517"/>
         </svg>
         <div class="home-wrap hero-content">
           <span class="pill">Jelajahi Kuliner Sekitar ITS</span>
@@ -111,9 +111,6 @@
       <button type="button" id="explore-filter-backdrop" aria-label="Tutup filter pencarian" tabindex="-1"></button>
       <div class="explore-content">
         <div class="explore-hero">
-          <svg class="explore-campus" viewBox="1080 69 576 112" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-            <image href="UI/2.png" width="1672" height="941"/>
-          </svg>
           <h1>Jelajahi Kuliner</h1>
           <p>Temukan tempat makan yang pas buatmu.</p>
           <div class="explore-search">
@@ -162,11 +159,16 @@
             <g fill="#4a5581" font-size="17" font-family="system-ui"><text x="325" y="306">Kawasan Kampus ITS</text><text x="645" y="202">Keputih</text><text x="655" y="490">Sukolilo</text></g>
           </svg>
           <div id="markers"></div>
+          <span id="map-device-pin" class="map-device-pin" role="img" aria-label="Lokasi kamu" title="Lokasi kamu" hidden></span>
         </div>
         <div id="live-map" class="map-canvas" aria-label="Peta dasar OpenStreetMap" hidden></div>
         <button type="button" id="toggle-map-chat" class="map-chat-toggle" aria-expanded="false" aria-controls="map-chat-panel">✦ Tanya AI</button>
         <aside id="map-chat-panel" class="map-chat-panel" aria-labelledby="map-chat-title" hidden>
           <div class="map-chat-heading"><span class="map-chat-symbol" aria-hidden="true">✦</span><div><h2 id="map-chat-title">Asisten Kuliner ITS</h2><p>Ceritakan kebutuhanmu, jelajahi petanya.</p></div><button type="button" id="close-map-chat" class="secondary" aria-label="Tutup chat">×</button></div>
+          <div class="map-chat-location">
+            <button type="button" id="map-chat-location" class="secondary" aria-describedby="map-chat-location-status">Gunakan lokasi saya</button>
+            <span id="map-chat-location-status" role="status">Untuk mencari outlet dari posisimu.</span>
+          </div>
           <div id="map-chat-messages" class="map-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
           <div id="map-chat-progress" class="map-chat-progress" role="status" hidden><span aria-hidden="true">● ● ●</span> Memahami pencarianmu…</div>
           <div id="map-chat-active" class="map-chat-active" hidden><span id="map-chat-summary"></span><button type="button" id="clear-map-chat" class="secondary">Mulai ulang</button></div>
